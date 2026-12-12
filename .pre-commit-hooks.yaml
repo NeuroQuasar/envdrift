@@ -1,0 +1,7 @@
+- id: envdrift
+  name: envdrift
+  description: Check .env.example is in sync with env vars used in code
+  entry: envdrift
+  language: python
+  pass_filenames: false
+  always_run: true

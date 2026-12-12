@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e . pytest
+      - run: pytest -q
+  action-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build a fixture project
+        run: |
+          mkdir -p /tmp/fixture && cd /tmp/fixture
+          printf 'import os\nos.environ["DATABASE_URL"]\n' > app.py
+          printf 'DATABASE_URL=\n' > .env.example
+      - uses: ./
+        with:
+          path: /tmp/fixture

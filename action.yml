@@ -1,0 +1,43 @@
+name: "envdrift"
+description: "Fail the build when env vars used in code aren't documented in .env.example"
+author: "NeuroQuasar"
+branding:
+  icon: "check-square"
+  color: "green"
+inputs:
+  path:
+    description: "Project root to check"
+    default: "."
+  example:
+    description: "Path (relative to `path`) of the env template file"
+    default: ".env.example"
+  ignore:
+    description: "Comma-separated variable names to ignore"
+    default: ""
+  exclude:
+    description: "Comma-separated paths/globs to skip while scanning"
+    default: ""
+  strict:
+    description: "Also fail on unused variables declared in the example file"
+    default: "false"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install --quiet "$GITHUB_ACTION_PATH"
+    - shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_EXAMPLE: ${{ inputs.example }}
+        INPUT_IGNORE: ${{ inputs.ignore }}
+        INPUT_EXCLUDE: ${{ inputs.exclude }}
+        INPUT_STRICT: ${{ inputs.strict }}
+      run: |
+        args=("$INPUT_PATH" --example "$INPUT_EXAMPLE" --no-env --format github)
+        [ -n "$INPUT_IGNORE" ] && args+=(--ignore "$INPUT_IGNORE")
+        [ -n "$INPUT_EXCLUDE" ] && args+=(--exclude "$INPUT_EXCLUDE")
+        [ "$INPUT_STRICT" = "true" ] && args+=(--strict)
+        envdrift "${args[@]}"
