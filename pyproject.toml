@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Catch environment-variable drift: compare .env to .env.example and find undocumented env vars in your code."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [{ name = "NeuroQuasar" }]
 keywords = ["dotenv", "env", "environment-variables", "ci", "linter", "github-action", "pre-commit"]
 classifiers = [
