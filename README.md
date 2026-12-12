@@ -1,6 +1,7 @@
 # envdrift
 
 [![CI](https://github.com/NeuroQuasar/envdrift/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuroQuasar/envdrift/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/envdrift-cli)](https://pypi.org/project/envdrift-cli/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -20,7 +21,8 @@ and the next person to clone the repo, or the production deploy, fails at runtim
 | **Unused** | Declared in `.env.example` but never referenced in code | `--strict` |
 
 It's a single Python package with **zero dependencies** that scans code in **Python, JavaScript/TypeScript (incl. Vite,
-Deno, Bun), Go, Ruby, Rust, PHP, Java/Kotlin, C# and Elixir**.
+Deno, Bun), Go, Ruby, Rust, PHP, Java/Kotlin, C# and Elixir**, plus **Docker Compose files and Kubernetes
+manifests**.
 
 ```text
 $ envdrift
@@ -37,8 +39,12 @@ $ envdrift
 ## Install
 
 ```bash
-pip install git+https://github.com/NeuroQuasar/envdrift
+pip install envdrift-cli      # installs the `envdrift` command
+# or
+pipx install envdrift-cli
 ```
+
+> The PyPI package is `envdrift-cli`; the unrelated `envdrift` package on PyPI is a different project.
 
 ## Usage
 
@@ -71,6 +77,8 @@ This scans your code and writes every variable it finds to `.env.example` with a
 
 ## GitHub Action
 
+Listed on the GitHub Marketplace as **envdrift-check**.
+
 Add this to `.github/workflows/envdrift.yml`. Problems appear as inline annotations on the PR, pointing at
 the exact line that uses an undocumented variable.
 
@@ -82,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: NeuroQuasar/envdrift@v0.1.0
+      - uses: NeuroQuasar/envdrift@v0.2.0
         with:
           # all optional
           example: .env.example
@@ -97,7 +105,7 @@ jobs:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/NeuroQuasar/envdrift
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: envdrift
 ```
@@ -117,6 +125,11 @@ repos:
 | Java / Kotlin / Scala | `System.getenv("X")` |
 | C# | `Environment.GetEnvironmentVariable("X")` |
 | Elixir | `System.get_env("X")`, `System.fetch_env!("X")` |
+| Docker Compose | `${X}`, `${X:-default}`, `${X-default}`, `${X:?error}`, `${X:+alt}`, `$X` (in `docker-compose*.yml`, `compose*.yaml`, `*.compose.yml`) |
+| Kubernetes | `${X}` placeholders (for `envsubst` and similar), in any `.yml`/`.yaml` that has `apiVersion:` and `kind:` |
+
+In YAML files, `$$X` (Compose's escape for a literal `$`), commented-out lines and Kubernetes' own
+`$(X)` container-variable references are ignored. Other YAML files (CI workflows, app config) aren't scanned.
 
 Dynamic lookups (`process.env[name]`) can't be resolved statically and are skipped. Only `UPPER_SNAKE_CASE`
 names are matched, which keeps false positives low. `node_modules`, virtualenvs, `dist`, `build`, `vendor` and

@@ -184,12 +184,52 @@ class Usage:
     locations: list[str] = field(default_factory=list)
 
 
-def _patterns_for(filename: str) -> tuple[re.Pattern[str], ...]:
+# ---- config files: Docker Compose and Kubernetes ---------------------------
+
+# ${VAR}, ${VAR:-default}, ${VAR-default}, ${VAR:?err}, ${VAR?err}, ${VAR:+alt}
+# ("$$" is Compose's escape for a literal "$", so it is skipped.)
+_BRACED = re.compile(r"(?<!\$)\$\{" + _NAME + r"(?:[:?+\-][^}]*)?\}")
+# bare $VAR (Compose only; uppercase names keep false positives low)
+_BARE = re.compile(r"(?<!\$)\$" + _NAME + r"\b")
+
+COMPOSE_GLOBS = (
+    "docker-compose*.yml", "docker-compose*.yaml",
+    "compose*.yml", "compose*.yaml",
+    "*.compose.yml", "*.compose.yaml",
+)
+YAML_GLOBS = ("*.yml", "*.yaml")
+
+_K8S_API = re.compile(r"^\s*apiVersion:\s*\S", re.MULTILINE)
+_K8S_KIND = re.compile(r"^\s*kind:\s*\S", re.MULTILINE)
+
+
+def is_kubernetes_manifest(text: str) -> bool:
+    """True if YAML text looks like a Kubernetes manifest (has apiVersion + kind)."""
+    return bool(_K8S_API.search(text) and _K8S_KIND.search(text))
+
+
+def _matches(filename: str, globs: tuple[str, ...]) -> bool:
+    return any(fnmatch.fnmatch(filename, g) for g in globs)
+
+
+def _is_candidate(filename: str) -> bool:
+    return _matches(filename, YAML_GLOBS) or any(
+        _matches(filename, globs) for globs, _ in LANGUAGE_PATTERNS
+    )
+
+
+def _patterns_for(filename: str, text: str = "") -> tuple[tuple[re.Pattern[str], ...], bool]:
+    """Return (patterns, skip_hash_comments) for a file."""
+    if _matches(filename, COMPOSE_GLOBS):
+        return (_BRACED, _BARE), True
+    if _matches(filename, YAML_GLOBS):
+        # Kubernetes manifests rendered with envsubst / kustomize-style ${VAR} placeholders
+        return ((_BRACED,), True) if is_kubernetes_manifest(text) else ((), True)
     out: list[re.Pattern[str]] = []
     for globs, regexes in LANGUAGE_PATTERNS:
-        if any(fnmatch.fnmatch(filename, g) for g in globs):
+        if _matches(filename, globs):
             out.extend(regexes)
-    return tuple(out)
+    return tuple(out), False
 
 
 def scan_source(
@@ -214,8 +254,7 @@ def scan_source(
             )
         )
         for fname in sorted(filenames):
-            patterns = _patterns_for(fname)
-            if not patterns:
+            if not _is_candidate(fname):
                 continue
             fpath = Path(dirpath) / fname
             rel = os.path.relpath(fpath, root)
@@ -227,7 +266,12 @@ def scan_source(
                 text = fpath.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
+            patterns, skip_comments = _patterns_for(fname, text)
+            if not patterns:
+                continue
             for lineno, line in enumerate(text.splitlines(), 1):
+                if skip_comments and line.lstrip().startswith("#"):
+                    continue
                 for rx in patterns:
                     for m in rx.finditer(line):
                         name = m.group(1)

@@ -1,5 +1,5 @@
-name: "envdrift"
-description: "Fail the build when env vars used in code aren't documented in .env.example"
+name: "envdrift-check"
+description: "Fail CI when env vars used in code, Docker Compose or Kubernetes files aren't documented in .env.example"
 author: "NeuroQuasar"
 branding:
   icon: "check-square"

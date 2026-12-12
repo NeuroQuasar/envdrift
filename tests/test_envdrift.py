@@ -168,3 +168,67 @@ def test_cli_github_annotations(project: Path, capsys):
     main([str(project), "--format", "github"])
     out = capsys.readouterr().out
     assert "::error file=web/index.ts,line=1,title=envdrift::STRIPE_SECRET" in out
+
+
+# ------------------------------------------------------- compose / kubernetes
+
+def test_scan_docker_compose(tmp_path: Path):
+    (tmp_path / "docker-compose.yml").write_text(textwrap.dedent("""
+        services:
+          db:
+            image: postgres:${PG_VERSION:-16}
+            environment:
+              POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it}
+              POSTGRES_USER: $POSTGRES_USER
+              LITERAL: $$NOT_A_VAR
+              ESCAPED_BRACED: $${ALSO_NOT}
+              lower: ${lowercase_ignored}
+          # COMMENTED: ${IN_A_COMMENT}
+          api:
+            image: api:${TAG-latest}
+    """))
+    found = scan_source(tmp_path)
+    assert set(found) == {"PG_VERSION", "POSTGRES_PASSWORD", "POSTGRES_USER", "TAG"}
+    assert found["POSTGRES_PASSWORD"].locations == ["docker-compose.yml:6"]
+
+
+def test_scan_compose_filename_variants(tmp_path: Path):
+    for name in ("compose.yaml", "docker-compose.prod.yml", "app.compose.yml"):
+        (tmp_path / name).write_text(f"x: ${{VAR_{name.split('.')[0].upper().replace('-', '_')}}}\n")
+    assert set(scan_source(tmp_path)) == {"VAR_COMPOSE", "VAR_DOCKER_COMPOSE", "VAR_APP"}
+
+
+def test_scan_kubernetes_manifest(tmp_path: Path):
+    (tmp_path / "k8s").mkdir()
+    (tmp_path / "k8s" / "deploy.yaml").write_text(textwrap.dedent("""
+        apiVersion: apps/v1
+        kind: Deployment
+        spec:
+          template:
+            spec:
+              containers:
+                - name: api
+                  image: registry/api:${IMAGE_TAG}
+                  env:
+                    - name: DATABASE_URL
+                      value: "${DATABASE_URL}"
+                    - name: DERIVED
+                      value: "$(DATABASE_URL)/x"
+    """))
+    found = scan_source(tmp_path)
+    assert set(found) == {"IMAGE_TAG", "DATABASE_URL"}
+    assert found["DATABASE_URL"].locations == ["k8s/deploy.yaml:12"]
+
+
+def test_non_k8s_yaml_is_ignored(tmp_path: Path):
+    (tmp_path / ".github").mkdir()
+    (tmp_path / "config.yml").write_text("url: ${SHOULD_NOT_MATCH}\n")
+    (tmp_path / "workflow.yml").write_text("run: echo ${{ secrets.X }} $FOO\n")
+    assert scan_source(tmp_path) == {}
+
+
+def test_cli_compose_end_to_end(tmp_path: Path, capsys):
+    (tmp_path / "docker-compose.yml").write_text("services:\n  a:\n    image: x:${TAG}\n")
+    (tmp_path / ".env.example").write_text("")
+    assert main([str(tmp_path), "--format", "json"]) == 1
+    assert "TAG" in json.loads(capsys.readouterr().out)["undocumented"]

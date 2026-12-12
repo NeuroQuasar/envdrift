@@ -17,6 +17,20 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e . pytest
       - run: pytest -q
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - name: Install the wheel and run it
+        run: |
+          pip install dist/*.whl
+          envdrift --version
   action-smoke-test:
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +39,8 @@ jobs:
         run: |
           mkdir -p /tmp/fixture && cd /tmp/fixture
           printf 'import os\nos.environ["DATABASE_URL"]\n' > app.py
-          printf 'DATABASE_URL=\n' > .env.example
+          printf 'services:\n  db:\n    image: postgres:${PG_TAG}\n' > docker-compose.yml
+          printf 'DATABASE_URL=\nPG_TAG=\n' > .env.example
       - uses: ./
         with:
           path: /tmp/fixture

@@ -1,19 +1,19 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "envdrift"
-version = "0.1.0"
-description = "Catch environment-variable drift: compare .env to .env.example and find undocumented env vars in your code."
+name = "envdrift-cli"
+dynamic = ["version"]
+description = "Catch environment-variable drift: compare .env to .env.example and find env vars your code, Docker Compose and Kubernetes files use but never document."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "NeuroQuasar" }]
-keywords = ["dotenv", "env", "environment-variables", "ci", "linter", "github-action", "pre-commit"]
+keywords = ["dotenv", "env", "environment-variables", "ci", "linter", "github-action", "pre-commit", "docker-compose", "kubernetes"]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
   "Environment :: Console",
   "Topic :: Software Development :: Quality Assurance",
 ]
@@ -21,9 +21,13 @@ classifiers = [
 [project.urls]
 Homepage = "https://github.com/NeuroQuasar/envdrift"
 Issues = "https://github.com/NeuroQuasar/envdrift/issues"
+Changelog = "https://github.com/NeuroQuasar/envdrift/blob/main/CHANGELOG.md"
 
 [project.scripts]
 envdrift = "envdrift.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "envdrift.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
