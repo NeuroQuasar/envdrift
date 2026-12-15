@@ -23,10 +23,19 @@ def _strip_value(raw: str) -> str:
         return ""
     quote = raw[0]
     if quote in ("'", '"', "`"):
-        end = raw.find(quote, 1)
-        while end != -1 and quote == '"' and raw[end - 1] == "\\":
-            end = raw.find(quote, end + 1)
-        return raw[1:end] if end != -1 else raw[1:]
+        escaped = False
+        end = -1
+        for index in range(1, len(raw)):
+            char = raw[index]
+            if char == "\\" and quote == '"' and not escaped:
+                escaped = True
+                continue
+            if char == quote and not escaped:
+                end = index
+                break
+            escaped = False
+        value = raw[1:end] if end != -1 else raw[1:]
+        return value
     # unquoted: drop inline comment (" #")
     idx = raw.find(" #")
     if idx != -1:

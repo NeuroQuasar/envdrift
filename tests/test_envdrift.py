@@ -42,6 +42,10 @@ def test_parse_escaped_quote():
     assert parse_dotenv(r'A="say \"hi\""') == {"A": r'say \"hi\"'}
 
 
+def test_parse_backslash_before_unrelated_quote():
+    assert parse_dotenv(r'A="C:\\tmp" # inline comment') == {"A": r'C:\\tmp'}
+
+
 # -------------------------------------------------------------------- scanning
 
 @pytest.fixture
